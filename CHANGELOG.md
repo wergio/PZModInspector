@@ -1,5 +1,29 @@
 # Changelog
 
+## 1.1.0 - 2026-10-25
+
+- Console tab and `log` command: each error now shows when it happened. `console.txt` has no times, so they are taken
+  from the game's own log in `Zomboid\Logs`; lines no longer there show an estimate or the time range they fall in, with a tooltip explaining why the exact time
+  is not known.
+- Console tab: a double click opens the log at the last time the error appears, in the text editor chosen in the
+  settings (Notepad++, Visual Studio Code, Sublime Text, TextPad, Notepad3 and EmEditor jump to the line; other editors
+  take custom arguments) or, without one, in a built-in viewer that steps through every occurrence. A double click on
+  the Mod column still selects the mod.
+- Console tab: "Choose log" lists the DebugLogs of the Build 42 sessions in `Zomboid\Logs`, newest first, by date and
+  time of the session; "Choose log manually" still opens any file.
+- Console tab: Java exceptions have their own type, "Exception", shown in red like the errors; a new "Only Java
+  exceptions" filter shows only them, and "Only errors" now leaves them out. A long log path wraps instead of squeezing
+  the summary next to it.
+- Overwritten files and File search tabs: the "Replaces the one of" column lists one mod per line with its load order
+  number, the last loaded first.
+- `PZModInspectorCLI` needs the Steam Web API key set in the program's Settings: without it the commands stop with an
+  error that says so (exit code 3); the help and `version` still run.
+- `PZModInspectorCLI`: like the program, each command first updates the Workshop data older than an hour, so the
+  dependencies are up to date without running `refresh`. If Steam cannot be reached the command runs on the cached data
+  and says so on the error output.
+- Errors and warnings from multiplayer sessions were missed, together with the Java exceptions in them: they are now read.
+- Java exceptions reported in warnings, and stack traces printed without the game's header, are now detected.
+
 ## 1.0.0 - 2026-10-18
 
 First release: a WPF program `PZModInspector` and the `PZModInspectorCLI` command line to check Project Zomboid mods (Build 42 and

@@ -49,10 +49,16 @@ internal sealed record ModRefDto(string Id, string Name, int? LoadIndex);
 /// <param name="SameName">Nothing at that path: files with the same name elsewhere.</param>
 internal sealed record RequireDto(string Module, IReadOnlyList<FileMatchDto> Found, IReadOnlyList<FileMatchDto> SameName);
 
+/// <param name="Exact">The time is written in the log (or in the DebugLog of console.txt); otherwise the entry lies between Earliest and Latest.</param>
+internal sealed record LogTimeDto(DateTimeOffset? Earliest, DateTimeOffset? Latest, DateTimeOffset? Estimate, bool Exact);
+
+/// <param name="Time">Of the first entry of the group; <paramref name="LastTime"/> of the last one.</param>
 internal sealed record LogGroupDto(string Severity, int Count, int FirstLine, int LastLine, int Frame, string Category, string? Location,
     string Message, string? Exception, IReadOnlyList<string> LuaFrames, IReadOnlyList<ModRefDto> Mods, IReadOnlyList<FileMatchDto> Files,
-    RequireDto? Require);
+    RequireDto? Require, LogTimeDto? Time, LogTimeDto? LastTime);
 
-internal sealed record LogDto(HeaderDto Header, string Path, DateTimeOffset ModifiedUtc, int Errors, int Warnings, IReadOnlyList<LogGroupDto> Groups);
+/// <param name="TimeSource">The DebugLog of Zomboid\Logs the times of console.txt come from.</param>
+internal sealed record LogDto(HeaderDto Header, string Path, DateTimeOffset ModifiedUtc, int Errors, int Warnings, string? TimeSource,
+    IReadOnlyList<LogGroupDto> Groups);
 
 internal sealed record RefreshDto(bool Ok, DateTimeOffset? WorkshopDataUtc, bool HasApiKey, bool ApiKeyRejected, string? Error);

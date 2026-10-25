@@ -22,10 +22,11 @@ public sealed class ConflictRowViewModel(FileConflict conflict, Func<string, str
 {
     public string File { get; } = Text.ConflictFile(conflict);
     public string WinnerId { get; } = conflict.Winner.ModId;
-    /// <summary>The first mod in the "replaces" column: a double click there selects it.</summary>
-    public string OverriddenId { get; } = conflict.Overridden[0].ModId;
+    /// <summary>The first mod in the "replaces" column, the last one loaded: a double click there selects it.</summary>
+    public string OverriddenId { get; } = conflict.Overridden[^1].ModId;
     public string Winner { get; } = nameOf(conflict.Winner.ModId);
-    public string Overridden { get; } = string.Join(", ", conflict.Overridden.Select(o => nameOf(o.ModId)));
+    /// <summary>One mod per line, the last loaded first: the copy the winner replaces directly comes first.</summary>
+    public string Overridden { get; } = string.Join("\n", conflict.Overridden.Reverse().Select(o => $"{nameOf(o.ModId).Trim()} (#{o.LoadIndex})"));
     public int OverriddenCount { get; } = conflict.Overridden.Count;
     public bool IsLua { get; } = conflict.RelativePath.EndsWith(".lua", StringComparison.Ordinal);
     /// <summary>Text or binary, from the copy the game uses (<see cref="FileKinds.IsText"/>).</summary>

@@ -256,8 +256,13 @@ public partial class MainWindow : Window
     /// <summary>The first linked mod that is in the grid: the details list all of them.</summary>
     private void LogGrid_DoubleClick(object sender, MouseButtonEventArgs e)
     {
-        if (ClickedCell(e) is (LogGroupRowViewModel row, _) && row.Mods.FirstOrDefault(m => m.SelectId is not null)?.SelectId is { } id)
+        if (ClickedCell(e) is not (LogGroupRowViewModel row, var column))
+            return;
+        // The Mod column, when it has a mod of the list, selects it; the rest of the row opens the log at the last occurrence.
+        if (column is not null && ColumnInfo.GetKey(column) == "Mods" && row.Mods.FirstOrDefault(m => m.SelectId is not null)?.SelectId is { } id)
             _viewModel.SelectModCommand.Execute(id);
+        else
+            _viewModel.OpenLogCommand.Execute(row);
     }
 
     /// <summary>The row and column of a double click; null off the rows (header, empty space, scroll bar).</summary>

@@ -61,6 +61,24 @@
             <Hyperlink Click="UseDetectedDiff_Click"><Run Text="{l:Loc Settings.Diff.Use}" /></Hyperlink>
         </TextBlock>
 
+        <TextBlock Margin="0,18,0,0" TextWrapping="Wrap">
+            <Run Text="{l:Loc Settings.Editor}" FontWeight="SemiBold" /> <Run Text="{l:Loc Settings.Editor.Internal}" Foreground="{DynamicResource TextFillColorSecondaryBrush}" />
+        </TextBlock>
+        <TextBlock Text="{l:Loc Settings.Editor.Hint}" Style="{StaticResource SecondaryText}" TextWrapping="Wrap" Margin="0,2,0,10" />
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="Auto" />
+            </Grid.ColumnDefinitions>
+            <TextBox x:Name="EditorBox" TextChanged="EditorBox_TextChanged" />
+            <Button Grid.Column="1" Content="{l:Loc Settings.Browse}" Margin="8,0,0,0" Click="BrowseEditor_Click" />
+        </Grid>
+        <!-- Filled in code: one line per known editor installed, except the one already chosen. -->
+        <StackPanel x:Name="EditorDetectedPanel" Margin="0,3,0,0" />
+        <TextBlock Text="{l:Loc Settings.Editor.Arguments}" Margin="0,10,0,4" />
+        <TextBox x:Name="EditorArgumentsBox" FontFamily="Consolas" />
+        <TextBlock x:Name="EditorArgumentsHint" Style="{StaticResource SecondaryText}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0" />
+
         <TextBlock x:Name="ErrorText" Foreground="{DynamicResource SystemFillColorCriticalBrush}" TextWrapping="Wrap" Margin="0,14,0,0" Visibility="Collapsed" />
 
         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,22,0,0">

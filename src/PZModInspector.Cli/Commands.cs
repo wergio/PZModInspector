@@ -240,7 +240,7 @@ internal sealed class Commands(Session session, CliArgs args, TextWriter writer)
         var path = Path.GetFullPath(args.Text ?? Path.Combine(session.Environment.ZomboidDirectory, "console.txt"));
         if (!File.Exists(path))
             throw new CliUsageException($"Log file not found: {path}");
-        var entries = ConsoleLogParser.ReadFile(path);
+        var (entries, timeSource) = ConsoleLogParser.ReadFile(path);
         if (args.Has("errors"))
             entries = entries.Where(e => e.Severity == LogSeverity.Error).ToList();
         var findings = LogAnalyzer.Analyze(ConsoleLogParser.Group(entries), session.Result.Plan, session.Catalog, session.Files,
@@ -248,11 +248,13 @@ internal sealed class Commands(Session session, CliArgs args, TextWriter writer)
         if (args.Has("mods"))
             findings = findings.Where(f => f.IsModRelated).ToList();
         var data = new LogDto(Header(), path, File.GetLastWriteTimeUtc(path), entries.Count(e => e.Severity == LogSeverity.Error),
-            entries.Count(e => e.Severity == LogSeverity.Warning), findings.Select(ToDto).ToList());
+            entries.Count(e => e.Severity == LogSeverity.Warning), timeSource, findings.Select(ToDto).ToList());
         return Print(data, d =>
         {
             PrintHeader(d.Header);
             _out.Line($"{d.Path} · modified {Text.Date(d.ModifiedUtc)} · {d.Errors} errors and {d.Warnings} warnings in {d.Groups.Count} groups");
+            if (d.TimeSource is not null)
+                _out.Line($"Times from {d.TimeSource} (≈ estimated: line no longer in that file)");
             var related = d.Groups.Where(g => g.Mods.Count > 0).ToList();
             var other = d.Groups.Where(g => g.Mods.Count == 0).ToList();
             if (related.Count > 0)
@@ -263,38 +265,30 @@ internal sealed class Commands(Session session, CliArgs args, TextWriter writer)
                 return;
             _out.Title($"Not linked to mods ({other.Count})");
             foreach (var group in other)
-                _out.Line($"  [{SeverityText(group.Severity)} ×{group.Count}] " + TextOutput.Cut(LogMessage(group), 180));
+                _out.Line($"  [{SeverityText(group.Severity)} ×{group.Count}{TimeText(group)}] " + TextOutput.Cut(LogMessage(group), 180));
         });
     }
 
+    /// <summary>All the Workshop data again, or with --force also the data less than an hour old.</summary>
     public async Task<int> RefreshAsync()
     {
         var host = session.Host;
-        var client = host.OnlineClient?.Invoke() ?? new SteamWorkshopClient();
-        try
+        var workshop = session.Inspector.Workshop;
+        if (!args.Json)
+            _out.Line(L["Status.QueryingWorkshop"]);
+        var ok = await session.RefreshWorkshopAsync(args.Has("force"));
+        var data = new RefreshDto(ok, workshop.LastDetailsFetch, host.Settings.SteamApiKeyProtected is not null, workshop.ApiKeyRejected,
+            ok ? null : workshop.LastError);
+        Print(data, d =>
         {
-            var workshop = new WorkshopService(client, host.WorkshopCachePath);
-            if (!args.Json)
-                _out.Line(L["Status.QueryingWorkshop"]);
-            var ok = await workshop.RefreshDetailsAsync(session.Inspector.AllWorkshopIds(), host.Settings.SteamApiKey, args.Has("force"),
-                CancellationToken.None);
-            var data = new RefreshDto(ok, workshop.LastDetailsFetch, host.Settings.SteamApiKeyProtected is not null, workshop.ApiKeyRejected,
-                ok ? null : workshop.LastError);
-            Print(data, d =>
-            {
-                var last = d.WorkshopDataUtc is null ? L["Status.Never"] : Text.Date(d.WorkshopDataUtc);
-                _out.Line(d.Ok ? L.Format("Status.WorkshopOk", last) : L.Format("Status.WorkshopOffline", last) + $" ({d.Error})");
-                if (d.ApiKeyRejected)
-                    _out.Line(L["Status.ApiKeyRejected"]);
-                else if (!d.HasApiKey)
-                    _out.Line(L["Status.NoApiKey"]);
-            });
-            return ok ? 0 : 2;
-        }
-        finally
-        {
-            (client as IDisposable)?.Dispose();
-        }
+            var last = d.WorkshopDataUtc is null ? L["Status.Never"] : Text.Date(d.WorkshopDataUtc);
+            _out.Line(d.Ok ? L.Format("Status.WorkshopOk", last) : L.Format("Status.WorkshopOffline", last) + $" ({d.Error})");
+            if (d.ApiKeyRejected)
+                _out.Line(L["Status.ApiKeyRejected"]);
+            else if (!d.HasApiKey)
+                _out.Line(L["Status.NoApiKey"]);
+        });
+        return ok ? 0 : 2;
     }
 
     // ---- shared pieces ----
@@ -415,14 +409,30 @@ internal sealed class Commands(Session session, CliArgs args, TextWriter writer)
             finding.Files.Select(f => FileMatch(f.RelativePath, f.Owners)).ToList(),
             finding.Require is { } r
                 ? new RequireDto(r.Module, r.Found.Select(Location).ToList(), r.SameName.Select(Location).ToList())
-                : null);
+                : null,
+            Time(e.Time), Time(finding.Group.Last.Time));
     }
+
+    private static LogTimeDto? Time(LogTime? time) =>
+        time is null ? null : new LogTimeDto(time.Earliest, time.Latest, time.Estimate, time.IsExact);
+
+    /// <summary>" · 01:24:17", with " → 01:30:02" for the last entry of the group.</summary>
+    private static string TimeText(LogGroupDto group)
+    {
+        var first = Text.LogTimeText(Time(group.Time));
+        var last = group.Count > 1 ? Text.LogTimeText(Time(group.LastTime)) : "";
+        return (first.Length > 0 ? " · " + first : "") + (last.Length > 0 && last != first ? " → " + last : "");
+    }
+
+    private static LogTime? Time(LogTimeDto? time) => time is null ? null : new LogTime(time.Earliest, time.Latest, time.Estimate);
 
     private void PrintLogGroup(LogGroupDto group)
     {
         _out.Line();
-        _out.Line($"[{SeverityText(group.Severity)} ×{group.Count}] lines {group.FirstLine}–{group.LastLine} · {group.Category} · f:{group.Frame}");
-        _out.Line("  " + LogMessage(group));
+        _out.Line($"[{SeverityText(group.Severity)} ×{group.Count}] lines {group.FirstLine}–{group.LastLine} · {group.Category} · f:{group.Frame}"
+                  + TimeText(group));
+        // The exception gets its own line below.
+        _out.Line("  " + LogEntry.Describe(group.Location, group.Message, null));
         if (group.Exception is { } exception)
             _out.Line("  " + exception);
         foreach (var frame in group.LuaFrames.Take(FrameLimit))
@@ -455,7 +465,7 @@ internal sealed class Commands(Session session, CliArgs args, TextWriter writer)
             return $"{l.RelativePath} ({string.Join(", ", who.Concat(l.Owners.Select(o => $"{o.ModName} [{o.ModId}] #{o.LoadIndex}")))})";
         }));
 
-    private static string LogMessage(LogGroupDto group) => group.Location is null ? group.Message : $"{group.Location} > {group.Message}";
+    private static string LogMessage(LogGroupDto group) => LogEntry.Describe(group.Location, group.Message, group.Exception);
 
     private static string SeverityText(string severity) =>
         Text.Severity(severity == nameof(LogSeverity.Error) ? Severity.Error : Severity.Warning);

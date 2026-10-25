@@ -1,6 +1,7 @@
 using System.Globalization;
 using System.Text.RegularExpressions;
 using PZModInspector.Core.Environment;
+using PZModInspector.Core.Logs;
 using PZModInspector.Core.Model;
 using PZModInspector.Core.Mods;
 
@@ -59,6 +60,59 @@ public static partial class Text
     public static string Date(DateTimeOffset? value) =>
         value is { } v ? v.ToLocalTime().ToString("g", L.Culture) : L["Common.Unknown"];
 
+    /// <summary>
+    /// For a column: "01:24:17" exact, "≈01:24:17" estimated within a few minutes, "00:46–01:16" for a wider span, "&lt; 01:16:57"
+    /// or "&gt; 01:16:57" with one side only; empty when nothing is known.
+    /// </summary>
+    public static string LogTimeText(LogTime? time) => time switch
+    {
+        null or { Earliest: null, Latest: null } => "",
+        { IsExact: true } => Clock(time.Earliest!.Value),
+        { Earliest: { } from, Latest: { } to, Estimate: { } estimate } when to - from <= LogTimeline.EstimateLimit => "≈" + Clock(estimate),
+        { Earliest: { } from, Latest: { } to } => $"{Clock(from, seconds: false)}–{Clock(to, seconds: false)}",
+        { Latest: { } to } => "< " + Clock(to),
+        { Earliest: { } from } => "> " + Clock(from),
+    };
+
+    /// <summary>For the details: with the date, and the moments around an estimate.</summary>
+    public static string LogTimeDetails(LogTime? time) => time switch
+    {
+        null or { Earliest: null, Latest: null } => L["Common.Unknown"],
+        { IsExact: true } => FullTime(time.Earliest!.Value),
+        { Earliest: { } from, Latest: { } to, Estimate: { } estimate } when to - from <= LogTimeline.EstimateLimit =>
+            L.Format("Log.Time.Estimate", FullTime(estimate), FullTime(from), FullTime(to)),
+        { Earliest: { } from, Latest: { } to } => L.Format("Log.Time.Between", FullTime(from), FullTime(to)),
+        { Latest: { } to } => L.Format("Log.Time.Before", FullTime(to)),
+        { Earliest: { } from } => L.Format("Log.Time.After", FullTime(from)),
+    };
+
+    /// <summary>
+    /// Why the column shows a span ("00:46–01:16", "&lt; 01:16:57") instead of a time; null for exact and estimated times.
+    /// </summary>
+    /// <param name="frame">f:N of the entry: f:0 says no world was running.</param>
+    /// <param name="fromDebugLog">The other times of the log were found in its DebugLog.</param>
+    public static string? LogTimeTip(LogTime? time, int frame, bool fromDebugLog)
+    {
+        var span = time switch
+        {
+            null or { IsExact: true } => null,
+            { Earliest: { } from, Latest: { } to, Estimate: not null } when to - from <= LogTimeline.EstimateLimit => null,
+            { Earliest: { } from, Latest: { } to } => L.Format("Log.Time.Tip.Between", Clock(from), Clock(to)),
+            { Latest: { } to } => L.Format("Log.Time.Tip.Before", Clock(to)),
+            { Earliest: { } from } => L.Format("Log.Time.Tip.After", Clock(from)),
+            _ => null,
+        };
+        if (span is null)
+            return null;
+        IEnumerable<string> parts = [span, L[fromDebugLog ? "Log.Time.Tip.Lost" : "Log.Time.Tip.NoDebugLog"], L["Log.Time.Tip.Frame"]];
+        return string.Join("\n\n", frame == 0 ? parts.Append(L["Log.Time.Tip.Loading"]) : parts);
+    }
+
+    private static string Clock(DateTimeOffset time, bool seconds = true) =>
+        time.ToLocalTime().ToString(seconds ? "T" : "t", L.Culture);
+
+    private static string FullTime(DateTimeOffset time) => time.ToLocalTime().ToString("G", L.Culture);
+
     public static string Number(long? value) => value is { } v ? v.ToString("N0", L.Culture) : L["Common.Unknown"];
 
     public static string Size(long? bytes)
@@ -74,6 +128,17 @@ public static partial class Text
             unit++;
         }
         return $"{size.ToString(unit == 0 ? "0" : "0.0", L.Culture)} {units[unit]}";
+    }
+
+    /// <summary>"DebugLog del 24/10/2026, dalle 14:34 alle 18:53 · 5.1 MB · ultima partita"; the end date only when it is another day.</summary>
+    public static string DebugLog(DebugLogFile log)
+    {
+        var end = log.LastWrite.ToString("t", L.Culture);
+        if (log.LastWrite.Date != log.Started.Date)
+            end = L.Format("Log.Pick.OtherDay", end, log.LastWrite.ToString("d", L.Culture));
+        var text = L.Format(log.IsServer ? "Log.Pick.Server" : "Log.Pick.Item", log.Started.ToString("d", L.Culture),
+            log.Started.ToString("t", L.Culture), end, Size(log.Size));
+        return log.IsLatest ? text + L["Log.Pick.Latest"] : text;
     }
 
     public static string Visibility(int? visibility) =>

@@ -6,7 +6,7 @@ namespace PZModInspector.Core;
 public static class AppInfo
 {
     /// <summary>
-    /// "1.0.0", from &lt;Version&gt; in Directory.Build.props. The SDK adds "+commit" to the informational version
+    /// "1.1.0", from &lt;Version&gt; in Directory.Build.props. The SDK adds "+commit" to the informational version
     /// in a git repository: it is cut off.
     /// </summary>
     public static string Version { get; } = ReadVersion();

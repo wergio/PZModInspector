@@ -43,22 +43,36 @@ public sealed record LogFileRow(string Path, string? InGameText, IReadOnlyList<F
 /// <summary>A group of log entries that differ only by numbers, linked to the mods; the details show when it is selected.</summary>
 public sealed class LogGroupRowViewModel
 {
-    public LogGroupRowViewModel(LogFinding finding, RowContext context)
+    /// <param name="timeNote">Where the times of a console.txt come from, shown when they are not all exact.</param>
+    /// <param name="timesFromDebugLog">The times of the log come from its DebugLog.</param>
+    public LogGroupRowViewModel(LogFinding finding, RowContext context, string? timeNote, bool timesFromDebugLog)
     {
         var L = Loc.Instance;
         var group = finding.Group;
         var entry = group.First;
-        Severity = entry.Severity == LogSeverity.Error ? Core.Model.Severity.Error : Core.Model.Severity.Warning;
-        SeverityText = Text.Severity(Severity);
+        // A Java exception is its own type, red like the errors, also when the game reported it as a warning.
+        IsException = entry.Exception is not null;
+        Severity = entry.Severity == LogSeverity.Error || IsException ? Core.Model.Severity.Error : Core.Model.Severity.Warning;
+        SeverityText = IsException ? L["Log.Exception"] : Text.Severity(Severity);
         Count = group.Count;
         FirstLine = entry.LineNumber;
+        LastLine = group.LastLineNumber;
+        LineNumbers = group.LineNumbers;
+        OpenLogText = L.Format("Log.OpenLog", LastLine.ToString(CultureInfo.InvariantCulture));
         // Plain numbers, as an editor shows them.
         var first = entry.LineNumber.ToString(CultureInfo.InvariantCulture);
         var last = group.LastLineNumber.ToString(CultureInfo.InvariantCulture);
         LinesText = group.Count == 1 ? first : $"{first}–{last}";
         var lines = group.Count == 1 ? L.Format("Log.Line", first) : L.Format("Log.Lines", first, last);
-        HeaderText = $"{SeverityText} ×{Count} · {lines} · {entry.Category} · f:{entry.Frame.ToString(CultureInfo.InvariantCulture)}";
-        Message = entry.Location is null ? entry.Message : $"{entry.Location} > {entry.Message}";
+        TimeText = Text.LogTimeText(entry.Time);
+        TimeTip = Text.LogTimeTip(entry.Time, entry.Frame, timesFromDebugLog);
+        HeaderText = $"{SeverityText} ×{Count} · {lines} · {entry.Category} · f:{entry.Frame.ToString(CultureInfo.InvariantCulture)}"
+                     + (TimeText.Length > 0 ? " · " + TimeText : "");
+        TimeDetails = group.Count == 1
+            ? Text.LogTimeDetails(entry.Time)
+            : L.Format("Log.Time.First", Text.LogTimeDetails(entry.Time)) + "\n" + L.Format("Log.Time.Last", Text.LogTimeDetails(group.Last.Time));
+        TimeNote = entry.Time is { IsExact: true } && group.Last.Time is { IsExact: true } ? null : timeNote;
+        Message = LogEntry.Describe(entry.Location, entry.Message, entry.Exception);
         Exception = entry.Exception;
         LuaFrames = entry.LuaFrames.Select(f => f.ToString()).ToList();
         ModIds = finding.ModIds;
@@ -77,11 +91,22 @@ public sealed class LogGroupRowViewModel
 
     public Severity Severity { get; }
     public string SeverityText { get; }
-    public int Rank => (int)Severity;
+    public bool IsException { get; }
+    /// <summary>For sorting: exceptions before errors.</summary>
+    public int Rank => IsException ? (int)Severity.Error + 1 : (int)Severity;
     public int Count { get; }
     public int FirstLine { get; }
+    public int LastLine { get; }
+    public IReadOnlyList<int> LineNumbers { get; }
+    public string OpenLogText { get; }
     public string LinesText { get; }
     public string HeaderText { get; }
+    public string TimeText { get; }
+    /// <summary>Why <see cref="TimeText"/> is a span and not a time; null otherwise.</summary>
+    public string? TimeTip { get; }
+    public bool HasTimeTip => TimeTip is not null;
+    public string TimeDetails { get; }
+    public string? TimeNote { get; }
     public string Message { get; }
     public string? Exception { get; }
     public IReadOnlyList<string> LuaFrames { get; }
@@ -126,7 +151,8 @@ public sealed partial class LogViewModel : ObservableObject
     public LogViewModel()
     {
         GroupsView = CollectionViewSource.GetDefaultView(Groups);
-        GroupsView.Filter = o => o is LogGroupRowViewModel row && (!OnlyErrors || row.Severity == Severity.Error) && (!OnlyMods || row.IsModRelated);
+        GroupsView.Filter = o => o is LogGroupRowViewModel row && (!OnlyErrors || row.Severity == Severity.Error && !row.IsException)
+                                 && (!OnlyExceptions || row.IsException) && (!OnlyMods || row.IsModRelated);
         _header = Loc.Instance["Tabs.Console.NoCount"];
     }
 
@@ -136,6 +162,8 @@ public sealed partial class LogViewModel : ObservableObject
     [ObservableProperty] private LogGroupRowViewModel? _selectedGroup;
     [ObservableProperty] private bool _onlyErrors;
     [ObservableProperty] private bool _onlyMods;
+    /// <summary>Only the groups with a Java exception.</summary>
+    [ObservableProperty] private bool _onlyExceptions;
     [ObservableProperty] private string _filePath = "";
     [ObservableProperty] private bool _isCustomPath;
     [ObservableProperty] private string _header;
@@ -154,6 +182,10 @@ public sealed partial class LogViewModel : ObservableObject
         return LoadAsync(path, read: _file is null || _file.Path != path);
     }
 
+    /// <summary>The file was written after it was read: its line numbers may no longer match the groups.</summary>
+    public bool ChangedSinceRead =>
+        _file?.ModifiedUtc is { } read && File.Exists(_file.Path) && File.GetLastWriteTimeUtc(_file.Path) != read.UtcDateTime;
+
     /// <summary>The next analysis reads the file again: "Reload" in the toolbar rereads everything.</summary>
     public void Invalidate() => _file = null;
 
@@ -167,6 +199,7 @@ public sealed partial class LogViewModel : ObservableObject
         return _context is null ? Task.CompletedTask : LoadAsync(DefaultPath, read: true);
     }
 
+    /// <summary>The Build 42 DebugLogs to pick from, or the file dialog for any other log.</summary>
     [RelayCommand]
     private Task Choose()
     {
@@ -174,20 +207,29 @@ public sealed partial class LogViewModel : ObservableObject
             return Task.CompletedTask;
         var zomboid = _context.Inspector.Environment.ZomboidDirectory;
         var logs = Path.Combine(zomboid, "Logs");
+        var picker = new Views.LogPickerWindow(logs, DebugLogFiles.Find(zomboid), _customPath) { Owner = Application.Current.MainWindow };
+        if (picker.ShowDialog() != true)
+            return Task.CompletedTask;
+        var path = picker.Manual ? ChooseManually(zomboid, logs) : picker.Result;
+        if (path is null)
+            return Task.CompletedTask;
+        _customPath = path.Equals(DefaultPath, StringComparison.OrdinalIgnoreCase) ? null : path;
+        return LoadAsync(path, read: true);
+    }
+
+    private string? ChooseManually(string zomboid, string logs)
+    {
         var dialog = new OpenFileDialog
         {
             Filter = Loc.Instance["Log.FileFilter"],
             InitialDirectory = _customPath is not null ? Path.GetDirectoryName(_customPath) : Directory.Exists(logs) ? logs : zomboid,
         };
-        if (dialog.ShowDialog(Application.Current.MainWindow) != true)
-            return Task.CompletedTask;
-        var path = Path.GetFullPath(dialog.FileName);
-        _customPath = path.Equals(DefaultPath, StringComparison.OrdinalIgnoreCase) ? null : path;
-        return LoadAsync(path, read: true);
+        return dialog.ShowDialog(Application.Current.MainWindow) == true ? Path.GetFullPath(dialog.FileName) : null;
     }
 
     partial void OnOnlyErrorsChanged(bool value) => Refresh();
     partial void OnOnlyModsChanged(bool value) => Refresh();
+    partial void OnOnlyExceptionsChanged(bool value) => Refresh();
 
     private async Task LoadAsync(string path, bool read)
     {
@@ -204,7 +246,10 @@ public sealed partial class LogViewModel : ObservableObject
                 var file = cached ?? LogFile.Read(path);
                 var findings = LogAnalyzer.Analyze(file.Groups, context.Result.Plan, context.Inspector.Catalog, context.Files,
                     context.Inspector.Environment.GameDirectory);
-                return (file, findings.Select(f => new LogGroupRowViewModel(f, context)).ToList());
+                var timeNote = file.TimeSource is { } source ? Loc.Instance.Format("Log.Time.FromDebugLog", Path.GetFileName(source))
+                    : Path.GetFileName(path).EndsWith("console.txt", StringComparison.OrdinalIgnoreCase) ? Loc.Instance["Log.Time.NoDebugLog"]
+                    : null;
+                return (file, findings.Select(f => new LogGroupRowViewModel(f, context, timeNote, file.TimeSource is not null)).ToList());
             });
             if (version != _version)
                 return;
@@ -258,8 +303,9 @@ public sealed partial class LogViewModel : ObservableObject
     }
 
     /// <summary>What was read from the log: kept so a new analysis does not read it again.</summary>
+    /// <param name="TimeSource">The DebugLog the times of console.txt come from.</param>
     private sealed record LogFile(string Path, IReadOnlyList<LogGroup> Groups, DateTimeOffset? ModifiedUtc = null, int Errors = 0,
-        int Warnings = 0, bool Missing = false, string? ReadError = null)
+        int Warnings = 0, bool Missing = false, string? ReadError = null, string? TimeSource = null)
     {
         public static LogFile Read(string path)
         {
@@ -268,9 +314,9 @@ public sealed partial class LogViewModel : ObservableObject
             try
             {
                 var modified = new DateTimeOffset(File.GetLastWriteTimeUtc(path), TimeSpan.Zero);
-                var entries = ConsoleLogParser.ReadFile(path);
+                var (entries, timeSource) = ConsoleLogParser.ReadFile(path);
                 return new LogFile(path, ConsoleLogParser.Group(entries), modified, entries.Count(e => e.Severity == LogSeverity.Error),
-                    entries.Count(e => e.Severity == LogSeverity.Warning));
+                    entries.Count(e => e.Severity == LogSeverity.Warning), TimeSource: timeSource);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {

@@ -19,17 +19,17 @@ public sealed class FileMatchRowViewModel
         string Label(FileOwner o) => $"{context.NameOf(o.ModId).Trim()} (#{o.LoadIndex})";
         File = relativePath;
         WinnerId = used.ModId;
-        OverriddenId = uses[^1] is CopyUse.Used && owners.Count > 1 ? owners[0].ModId : null;
+        OverriddenId = uses[^1] is CopyUse.Used && owners.Count > 1 ? owners[^2].ModId : null;
         Winner = uses[^1] switch
         {
             CopyUse.Merged when owners.Count > 1 => Loc.Instance["Files.AllMerged"],
             CopyUse.Unused => Loc.Instance["Files.NoneRead"],
             _ => Label(used),
         };
-        // An identical copy is said so: replacing it changes nothing.
+        // One per line, the last loaded first. An identical copy is said so: replacing it changes nothing.
         Overridden = uses[^1] is CopyUse.Used
-            ? string.Join(", ", owners.Take(owners.Count - 1).Select((o, i) =>
-                uses[i] is CopyUse.ReplacedBySame ? $"{Label(o)} ({Loc.Instance["Files.ReplacedSame"]})" : Label(o)))
+            ? string.Join("\n", owners.Take(owners.Count - 1).Select((o, i) =>
+                uses[i] is CopyUse.ReplacedBySame ? $"{Label(o)} ({Loc.Instance["Files.ReplacedSame"]})" : Label(o)).Reverse())
             : "";
         var gamePath = context.GamePath(relativePath);
         InGameText = gamePath is null ? "" : Loc.Instance["Common.Yes"];
@@ -45,7 +45,7 @@ public sealed class FileMatchRowViewModel
 
     public string File { get; }
     public string WinnerId { get; }
-    /// <summary>The first mod in the "replaces" column, when there is one: a double click there selects it.</summary>
+    /// <summary>The first mod in the "replaces" column (the last one loaded), when there is one: a double click there selects it.</summary>
     public string? OverriddenId { get; }
     public string Winner { get; }
     public string Overridden { get; }

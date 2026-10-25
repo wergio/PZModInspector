@@ -37,6 +37,12 @@ public sealed class AppSettings
     /// <summary>Executable of a program that compares two files (e.g. WinMergeU.exe); null: no Diff buttons.</summary>
     public string? DiffToolPath { get; set; }
 
+    /// <summary>Executable of the text editor that opens the logs at a line; null: the program's own log viewer.</summary>
+    public string? TextEditorPath { get; set; }
+
+    /// <summary>Command line of the editor, with {file} and {line}; null: the known one for that editor, or just the file.</summary>
+    public string? TextEditorArguments { get; set; }
+
     public string? LastSource { get; set; }
 
     /// <summary>Columns of the mod list changed by the user; columns missing here keep their defaults.</summary>

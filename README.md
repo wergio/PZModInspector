@@ -75,11 +75,12 @@ mod problems quickly and automatically.**
 | `PZModInspectorCLI overwritten` | files overwritten by a mod loaded later, by pair of mods (`--lua`, `--text`, `--binary`, `--mod <mod>`, `--files`); alias: `conflicts` |
 | `PZModInspectorCLI log [file]` | errors and warnings of `console.txt`, grouped and linked to the mods (`--errors`, `--mods`) |
 | `PZModInspectorCLI sources` / `PZModInspectorCLI env` | available mod lists / paths, game version, ignored mods with their Workshop link |
-| `PZModInspectorCLI refresh` | asks Steam for the Workshop data right away, with the key from the Settings (`--force`) |
+| `PZModInspectorCLI refresh` | asks Steam for the Workshop data right away (`--force`: also the data less than an hour old) |
 | `PZModInspectorCLI version` | the program version (also `--version`) |
 
 Options: `--source default|latest|<Mode>/<Save>` (without it: the list opened last in the program) and `--json`.
-Exit code 0 when everything went fine, 1 for a wrong command or a mod not found, 2 when files or Steam cannot be read.
+Exit code 0 when everything went fine, 1 for a wrong command or a mod not found, 2 when files or Steam cannot be read,
+3 when the Steam Web API key is not set.
 
 With `log`, each error is linked to the mod that caused it, and you see which copy of the Lua file actually ran and
 which ones it overwrites. For `require("…") failed` errors it tells you whether the file exists but was not loaded yet

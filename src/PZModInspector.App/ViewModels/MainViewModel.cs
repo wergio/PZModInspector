@@ -211,6 +211,8 @@ public sealed partial class MainViewModel : ObservableObject
         _settings.ZomboidDirectory = changed.ZomboidDirectory;
         _settings.SteamApiKeyProtected = changed.SteamApiKeyProtected;
         _settings.DiffToolPath = changed.DiffToolPath;
+        _settings.TextEditorPath = changed.TextEditorPath;
+        _settings.TextEditorArguments = changed.TextEditorArguments;
         _settings.Save();
         OnPropertyChanged(nameof(DiffAvailable));
 
@@ -254,6 +256,32 @@ public sealed partial class MainViewModel : ObservableObject
             MessageBox.Show(Application.Current.MainWindow, Loc.Instance.Format("Diff.Error", program, ex.Message),
                 Loc.Instance["Startup.Title"], MessageBoxButton.OK, MessageBoxImage.Error);
         }
+    }
+
+    /// <summary>
+    /// The log of the Console tab at the last line of a group: in the editor of the settings, otherwise in the program's
+    /// own viewer, where the other lines of the group are a click away.
+    /// </summary>
+    [RelayCommand]
+    private void OpenLog(LogGroupRowViewModel? row)
+    {
+        if (row is null || Log.FilePath is not { Length: > 0 } path || !File.Exists(path))
+            return;
+        if (_settings.TextEditorPath is { } editor)
+        {
+            try
+            {
+                TextEditor.Launch(editor, _settings.TextEditorArguments, path, row.LastLine);
+                return;
+            }
+            catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+            {
+                MessageBox.Show(Application.Current.MainWindow, Loc.Instance.Format("Editor.Error", editor, ex.Message),
+                    Loc.Instance["Startup.Title"], MessageBoxButton.OK, MessageBoxImage.Error);
+                return;
+            }
+        }
+        new Views.LogViewerWindow(path, row.LineNumbers, Log.ChangedSinceRead) { Owner = Application.Current.MainWindow }.Show();
     }
 
     [RelayCommand]
