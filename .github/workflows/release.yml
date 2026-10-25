@@ -84,5 +84,8 @@ jobs:
             '--title', "PZ Mod Inspector $version",
             '--generate-notes', '--verify-tag'
           )
+          # The notes written for this tag go first; GitHub appends its generated ones (the compare link) after them.
+          $notes = ".github\release-notes\$tag.md"
+          if (Test-Path $notes) { $arguments += '--notes-file', $notes }
           if ('${{ steps.version.outputs.prerelease }}' -eq 'True') { $arguments += '--prerelease' }
           gh @arguments
