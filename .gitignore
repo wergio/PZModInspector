@@ -485,3 +485,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Files of the game kept to compare versions (tools/backup_game_version.py): never commit them
+game-versions/

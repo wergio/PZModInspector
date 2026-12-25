@@ -13,13 +13,20 @@ public class GameJarVersionTests
     [Fact]
     public void Reads_the_version_assigned_to_Core_gameVersion()
     {
-        Assert.Equal(new GameVersion(42, 21, ""), GameJarVersion.FromCoreClass(CoreClass(bipushMinor: 21, suffix: "")));
+        Assert.Equal(new GameVersion(42, 23, 0, ""), GameJarVersion.FromCoreClass(CoreClass(bipushMinor: 23, suffix: "")));
+        Assert.Equal(new GameVersion(42, 23, 4, ""), GameJarVersion.FromCoreClass(CoreClass(bipushMinor: 23, suffix: "", patch: 4)));
+    }
+
+    [Fact]
+    public void Reads_the_versions_without_patch_of_older_games()
+    {
+        Assert.Equal(new GameVersion(42, 21, 0, ""), GameJarVersion.FromCoreClass(CoreClass(bipushMinor: 21, suffix: "", patch: null)));
     }
 
     [Fact]
     public void Reads_small_minors_and_a_suffix()
     {
-        Assert.Equal(new GameVersion(42, 3, "rc"), GameJarVersion.FromCoreClass(CoreClass(bipushMinor: null, suffix: "rc")));
+        Assert.Equal(new GameVersion(42, 3, 0, "rc"), GameJarVersion.FromCoreClass(CoreClass(bipushMinor: null, suffix: "rc")));
     }
 
     [Fact]
@@ -30,10 +37,10 @@ public class GameJarVersionTests
         using (var zip = ZipFile.Open(jar, ZipArchiveMode.Create))
         {
             using var stream = zip.CreateEntry("zombie/core/Core.class").Open();
-            stream.Write(CoreClass(bipushMinor: 21, suffix: ""));
+            stream.Write(CoreClass(bipushMinor: 23, suffix: ""));
         }
 
-        Assert.Equal(new GameVersion(42, 21, ""), GameJarVersion.Read(jar));
+        Assert.Equal(new GameVersion(42, 23, 0, ""), GameJarVersion.Read(jar));
         Assert.Null(GameJarVersion.Read(Path.Combine(tree.Root, "missing.jar")));
     }
 
@@ -44,7 +51,7 @@ public class GameJarVersionTests
     public void Without_a_usable_game_nothing_is_loaded(GameProblem problem)
     {
         using var tree = new TestTree();
-        var env = new PzEnvironment { ZomboidDirectory = tree.Zomboid, GameVersion = new GameVersion(41, 78, ""), GameProblem = problem };
+        var env = new PzEnvironment { ZomboidDirectory = tree.Zomboid, GameVersion = new GameVersion(41, 78, 0, ""), GameProblem = problem };
         var workshop = new WorkshopService(new SteamWorkshopClient(), Path.Combine(tree.Root, "cache.json"));
 
         var thrown = Assert.Throws<GameCheckException>(() => Inspector.Load(env, workshop));
@@ -61,9 +68,9 @@ public class GameJarVersionTests
     /// <summary>
     /// A minimal Core.class whose static initializer first builds another GameVersion (42.0, stored in another field, like
     /// getBreakModGameVersion) and then gameVersion: only the second one counts. Without <paramref name="bipushMinor"/> the
-    /// minor is pushed with iconst_3.
+    /// minor is pushed with iconst_3; without <paramref name="patch"/> the constructor is the one of the older games.
     /// </summary>
-    private static byte[] CoreClass(int? bipushMinor, string suffix)
+    private static byte[] CoreClass(int? bipushMinor, string suffix, int? patch = 0)
     {
         var pool = new List<byte[]>();
         int Add(params byte[][] parts)
@@ -77,7 +84,7 @@ public class GameJarVersionTests
         var core = Add([7], U2(Utf8("zombie/core/Core")));
         var obj = Add([7], U2(Utf8("java/lang/Object")));
         var gameVersion = Add([7], U2(Utf8("zombie/core/GameVersion")));
-        var init = Ref(10, gameVersion, Ref(12, Utf8("<init>"), Utf8("(IILjava/lang/String;)V")));
+        var init = Ref(10, gameVersion, Ref(12, Utf8("<init>"), Utf8(patch is null ? "(IILjava/lang/String;)V" : "(IIILjava/lang/String;)V")));
         var type = Utf8("Lzombie/core/GameVersion;");
         var versionField = Ref(9, core, Ref(12, Utf8("gameVersion"), type));
         var otherField = Ref(9, core, Ref(12, Utf8("breakModVersion"), type));
@@ -94,6 +101,8 @@ public class GameJarVersionTests
             code.Add(0x59); // dup
             code.Add(0x10); code.Add(42); // bipush 42
             code.AddRange(minorPush);
+            if (patch is { } p)
+                code.Add((byte)(0x03 + p)); // iconst_<patch>
             code.Add(0x12); code.Add((byte)suffixIndex); // ldc
             code.Add(0xB7); code.AddRange(U2(init)); // invokespecial
             code.Add(0xB3); code.AddRange(U2(field)); // putstatic

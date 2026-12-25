@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.1.1 - 2026-12-25
+
+- Works with Project Zomboid 42.23: the program stopped at startup because it could not read the version of the game.
+- The patch number of the game version now counts in the `versionMin` and `versionMax` of the mods, as in the game: a
+  `versionMax` without patch, such as 42.23, includes every 42.23 patch.
+- Renamed mods (`renamedFromId` in `mod.info`) are found by their old ID too, as in the game: in the mod
+  list, among the requirements and incompatibilities of other mods, and in `PZModInspectorCLI mod`. A note tells when the
+  list still has the old ID.
+
 ## 1.1.0 - 2026-10-25
 
 - Console tab and `log` command: each error now shows when it happened. `console.txt` has no times, so they are taken

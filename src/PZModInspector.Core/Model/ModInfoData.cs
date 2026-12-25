@@ -32,6 +32,9 @@ public sealed class ModInfoData
     public IReadOnlyList<string>? LoadAfter { get; set; }
     public IReadOnlyList<string>? LoadBefore { get; set; }
 
+    /// <summary>Ids this mod had before (one renamedFromId= per line; not in build 42.21).</summary>
+    public List<string> RenamedFromIds { get; } = [];
+
     public GameVersion? VersionMin { get; set; }
     public GameVersion? VersionMax { get; set; }
     public List<string> Packs { get; } = [];

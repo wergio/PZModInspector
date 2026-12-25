@@ -6,7 +6,7 @@ using PZModInspector.Core.Model;
 namespace PZModInspector.Core.Parsing;
 
 /// <summary>
-/// Reads mod.info line by line exactly like ChooseGameInfo.readModInfoAux (build 42.21): the keys are matched
+/// Reads mod.info line by line exactly like ChooseGameInfo.readModInfoAux (build 42.23): the keys are matched
 /// with case-sensitive "contains" checks in a fixed order, so some odd lines are read the same odd way the game does.
 /// </summary>
 public static partial class ModInfoParser
@@ -42,7 +42,13 @@ public static partial class ModInfoParser
     /// <returns>false when the game would stop and reject the mod.info.</returns>
     private static bool ParseLine(ModInfoData info, string line, string versionDir, string commonDir, Func<string, bool> fileExists)
     {
-        if (line.Contains("name="))
+        if (line.StartsWith("renamedFromId=", StringComparison.Ordinal))
+        {
+            var id = line["renamedFromId=".Length..].Trim();
+            if (id.Length > 0)
+                info.RenamedFromIds.Add(id);
+        }
+        else if (line.Contains("name="))
         {
             var name = line.Replace("name=", "");
             if (!string.IsNullOrWhiteSpace(name))
@@ -115,7 +121,7 @@ public static partial class ModInfoParser
             var text = line.Replace("versionMax=", "").Trim();
             if (text.Length > 0)
             {
-                if (!GameVersion.TryParse(text, out var max))
+                if (!GameVersion.TryParse(text, out var max, defaultPatch: GameVersion.MaxPart))
                 {
                     info.Errors.Add(new ModInfoError(ModInfoErrorKind.InvalidVersionMax, text));
                     return false;

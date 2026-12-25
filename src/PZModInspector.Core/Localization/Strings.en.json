@@ -356,5 +356,6 @@
   "Issue.FilesOverridden.One": "1 file of this mod is overwritten by \"{1}\", loaded later.",
   "Issue.RequirementAutoLoaded": "Not in the list: the game loads it because \"{0}\" requires it.",
   "Issue.UpdatedSinceLastPlayed": "\"{0}\" was updated on {1}, after the last session of this save ({2}): worth reading the change notes.",
-  "Issue.ListedTwice": "Appears more than once in the list (also at position {0})."
+  "Issue.ListedTwice": "Appears more than once in the list (also at position {0}).",
+  "Issue.ListedWithOldId": "The list still has the old ID \"{0}\": the mod was renamed and the game loads it with the new one."
 }

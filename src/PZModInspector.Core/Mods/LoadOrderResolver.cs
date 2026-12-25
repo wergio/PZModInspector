@@ -23,7 +23,7 @@ public sealed class LoadPlan
 /// <summary>
 /// Computes the mods the game really loads and in which order (ZomboidFileSystem.loadMods / loadModAndRequired):
 /// every mod is preceded by its requirements, even when they are not in mods.txt; a mod whose requirements cannot
-/// be loaded is skipped silently.
+/// be loaded is skipped silently. Renamed mods listed under an old id are loaded with the current one.
 /// </summary>
 public sealed class LoadOrderResolver
 {
@@ -40,6 +40,7 @@ public sealed class LoadOrderResolver
     public LoadPlan Resolve(IReadOnlyList<string> listed)
     {
         var plan = new LoadPlan();
+        listed = listed.Select(_catalog.CurrentId).ToList();
         var ordered = new List<string>();
         var listedSet = listed.ToHashSet(StringComparer.Ordinal);
         var stack = new List<string>();

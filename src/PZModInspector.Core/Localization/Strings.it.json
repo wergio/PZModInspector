@@ -356,5 +356,6 @@
   "Issue.FilesOverridden.One": "1 file di questa mod è sovrascritto da «{1}», caricata dopo.",
   "Issue.RequirementAutoLoaded": "Non è nella lista: il gioco la carica perché richiesta da «{0}».",
   "Issue.UpdatedSinceLastPlayed": "«{0}» è stata aggiornata il {1}, dopo l'ultima partita a questo salvataggio ({2}): conviene leggere le note di aggiornamento.",
-  "Issue.ListedTwice": "Compare più volte nella lista (anche alla posizione {0})."
+  "Issue.ListedTwice": "Compare più volte nella lista (anche alla posizione {0}).",
+  "Issue.ListedWithOldId": "Nella lista c'è ancora il vecchio ID «{0}»: la mod è stata rinominata e il gioco la carica con quello nuovo."
 }

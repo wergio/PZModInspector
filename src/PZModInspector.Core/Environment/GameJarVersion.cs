@@ -7,14 +7,17 @@ namespace PZModInspector.Core.Environment;
 
 /// <summary>
 /// The version compiled into the game: zombie.core.Core has
-/// <c>private static final GameVersion gameVersion = new GameVersion(42, 21, "");</c>, so the static initializer of
-/// Core.class in projectzomboid.jar holds new GameVersion; dup; push major; push minor; ldc suffix; invokespecial; putstatic.
+/// <c>private static final GameVersion gameVersion = new GameVersion(42, 23, 0, "");</c>, so the static initializer of
+/// Core.class in projectzomboid.jar holds new GameVersion; dup; push major; push minor; push patch; ldc suffix;
+/// invokespecial; putstatic. Older versions of the game (42.21) have no patch: new GameVersion(42, 21, "").
 /// It follows the installed files, unlike console.txt, which is as old as the last start of the game.
 /// </summary>
 public static class GameJarVersion
 {
     private const string GameVersionClass = "zombie/core/GameVersion";
     private const string CoreClass = "zombie/core/Core";
+    private const string WithPatch = "(IIILjava/lang/String;)V";
+    private const string WithoutPatch = "(IILjava/lang/String;)V";
 
     public static GameVersion? Read(string jarPath)
     {
@@ -44,12 +47,15 @@ public static class GameJarVersion
                 return null;
             for (var i = 0; i + 5 < code.Length; i++)
             {
-                // invokespecial GameVersion.<init>(IILjava/lang/String;)V, then putstatic Core.gameVersion.
-                if (code[i] != 0xB7 || code[i + 3] != 0xB3
-                    || !pool.IsMember(U2(code, i + 1), GameVersionClass, "<init>", "(IILjava/lang/String;)V")
+                // invokespecial GameVersion.<init>, then putstatic Core.gameVersion.
+                if (code[i] != 0xB7 || code[i + 3] != 0xB3)
+                    continue;
+                var constructor = U2(code, i + 1);
+                var hasPatch = pool.IsMember(constructor, GameVersionClass, "<init>", WithPatch);
+                if ((!hasPatch && !pool.IsMember(constructor, GameVersionClass, "<init>", WithoutPatch))
                     || !pool.IsMember(U2(code, i + 4), CoreClass, "gameVersion", "Lzombie/core/GameVersion;"))
                     continue;
-                if (Arguments(code, i, pool) is { } version)
+                if (Arguments(code, i, hasPatch, pool) is { } version)
                     return version;
             }
         }
@@ -59,17 +65,18 @@ public static class GameJarVersion
         return null;
     }
 
-    /// <summary>Walks back from the invokespecial at <paramref name="call"/>: the pushes of the three arguments, dup and new.</summary>
-    private static GameVersion? Arguments(byte[] code, int call, ConstantPool pool)
+    /// <summary>Walks back from the invokespecial at <paramref name="call"/>: the pushes of the arguments, dup and new.</summary>
+    private static GameVersion? Arguments(byte[] code, int call, bool hasPatch, ConstantPool pool)
     {
         foreach (var (suffix, suffixStart) in StringPushesEndingAt(code, call, pool))
-        foreach (var (minor, minorStart) in IntPushesEndingAt(code, suffixStart, pool))
+        foreach (var (patch, patchStart) in hasPatch ? IntPushesEndingAt(code, suffixStart, pool) : [(0, suffixStart)])
+        foreach (var (minor, minorStart) in IntPushesEndingAt(code, patchStart, pool))
         foreach (var (major, majorStart) in IntPushesEndingAt(code, minorStart, pool))
         {
             // dup, preceded by new GameVersion.
             if (majorStart >= 4 && code[majorStart - 1] == 0x59 && code[majorStart - 4] == 0xBB
                 && pool.IsClass(U2(code, majorStart - 3), GameVersionClass))
-                return new GameVersion(major, minor, suffix);
+                return new GameVersion(major, minor, patch, suffix);
         }
         return null;
     }

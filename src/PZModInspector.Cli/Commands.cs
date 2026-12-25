@@ -472,6 +472,7 @@ internal sealed class Commands(Session session, CliArgs args, TextWriter writer)
 
     private ModEntry ResolveMod(string query)
     {
+        query = session.Catalog.CurrentId(query);
         var found = session.FindEntries(query);
         if (found.Count == 1)
             return found[0];

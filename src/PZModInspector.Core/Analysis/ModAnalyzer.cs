@@ -64,13 +64,13 @@ public static class ModAnalyzer
         var listed = input.ModsFile?.Mods ?? [];
         for (var i = 0; i < listed.Count; i++)
         {
-            var id = listed[i];
-            if (!seen.Add(id))
-            {
+            var id = catalog.CurrentId(listed[i]);
+            if (seen.Add(id))
+                entries.Add(CreateEntry(input, plan, id, i + 1, null, requiredBy));
+            else
                 entries.First(e => e.Id == id).Issues.Add(Issue.Of(Severity.Info, IssueCode.ListedTwice, id, (i + 1).ToString(CultureInfo.InvariantCulture)));
-                continue;
-            }
-            entries.Add(CreateEntry(input, plan, id, i + 1, null, requiredBy));
+            if (id != listed[i])
+                entries.First(e => e.Id == id).Issues.Add(Issue.Of(Severity.Info, IssueCode.ListedWithOldId, id, listed[i]));
         }
         foreach (var auto in plan.Loaded.Where(l => !l.Listed && seen.Add(l.Id)))
             entries.Add(CreateEntry(input, plan, auto.Id, null, auto.RequiredBy, requiredBy));

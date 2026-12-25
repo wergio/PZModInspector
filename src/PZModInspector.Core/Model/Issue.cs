@@ -48,6 +48,7 @@ public enum IssueCode
     WorkshopRequiredItemOlderBuild,
     UpdatedSinceLastPlayed,
     ListedTwice,
+    ListedWithOldId,
 }
 
 /// <param name="ModId">The mod the issue is about, or null for issues about the whole list.</param>

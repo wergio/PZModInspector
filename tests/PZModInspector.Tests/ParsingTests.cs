@@ -6,13 +6,15 @@ namespace PZModInspector.Tests;
 public class GameVersionTests
 {
     [Theory]
-    [InlineData("42.21.0", 42, 21, ".0")]
-    [InlineData("42.13", 42, 13, "")]
-    [InlineData("41.78.16", 41, 78, ".16")]
-    public void Parses_like_the_game(string text, int major, int minor, string suffix)
+    [InlineData("42.21.0", 42, 21, 0, "")]
+    [InlineData("42.13", 42, 13, 0, "")]
+    [InlineData("41.78.16", 41, 78, 16, "")]
+    [InlineData("42.23.1-rc.2", 42, 23, 1, "-rc.2")]
+    [InlineData("42.23rc", 42, 23, 0, "rc")]
+    public void Parses_like_the_game(string text, int major, int minor, int patch, string suffix)
     {
         Assert.True(GameVersion.TryParse(text, out var v));
-        Assert.Equal(new GameVersion(major, minor, suffix), v);
+        Assert.Equal(new GameVersion(major, minor, patch, suffix), v);
     }
 
     [Theory]
@@ -20,23 +22,29 @@ public class GameVersionTests
     [InlineData("")]
     [InlineData("v42.1")]
     [InlineData("42.1\n")]
+    [InlineData("42.21.x")]
+    [InlineData("42.21.0.1")]
+    [InlineData("42.21 beta")]
+    [InlineData("42.1000")]
+    [InlineData("42.21.1000")]
     public void Rejects_what_the_game_rejects(string text) => Assert.False(GameVersion.TryParse(text, out _));
 
     [Theory]
-    [InlineData("42", 42000)]
-    [InlineData("42.0", 42000)]
-    [InlineData("42.13", 42013)]
-    [InlineData("42.13.1", 42013)]
-    [InlineData("42.1500", 42999)]
+    [InlineData("42", 42000000)]
+    [InlineData("42.0", 42000000)]
+    [InlineData("42.13", 42013000)]
+    [InlineData("42.13.1", 42013000)]
+    [InlineData("42.1500", 42999000)]
     [InlineData("common", 0)]
     [InlineData("media", 0)]
     public void Folder_names_map_to_version_numbers(string name, int expected) =>
         Assert.Equal(expected, GameVersion.FolderNameToInt(name));
 
     [Fact]
-    public void Comparison_ignores_the_suffix()
+    public void Comparison_uses_the_patch_but_not_the_suffix()
     {
-        Assert.True(GameVersion.Parse("42.21.5") <= GameVersion.Parse("42.21"));
+        Assert.True(GameVersion.Parse("42.21.5") > GameVersion.Parse("42.21"));
+        Assert.True(GameVersion.Parse("42.21rc") <= GameVersion.Parse("42.21"));
         Assert.True(GameVersion.Parse("42.20") < GameVersion.Parse("42.21.0"));
     }
 }
@@ -72,6 +80,29 @@ public class ModInfoParserTests
         Assert.Equal(GameVersion.Parse("42.13"), info.VersionMin);
         Assert.Equal("First second", info.Description);
         Assert.True(info.IsValid);
+    }
+
+    [Fact]
+    public void Reads_every_old_id()
+    {
+        var info = Parse("renamedFromId= OldOne ", "renamedFromId=name=x", "renamedFromId=", " renamedFromId=Indented", "id=New", "name=N");
+        Assert.Equal(["OldOne", "name=x"], info.RenamedFromIds);
+        Assert.Equal("New", info.Id);
+        Assert.Equal("N", info.Name);
+    }
+
+    [Fact]
+    public void VersionMax_without_patch_includes_every_patch()
+    {
+        var any = Parse("id=M", "versionMax=42.23");
+        Assert.True(any.IsAvailableFor(GameVersion.Parse("42.23.7")));
+        Assert.False(any.IsAvailableFor(GameVersion.Parse("42.24")));
+        Assert.Equal("42.23", any.VersionMax?.ToString());
+
+        var exact = Parse("id=M", "versionMin=42.23.1", "versionMax=42.23.2");
+        Assert.False(exact.IsAvailableFor(GameVersion.Parse("42.23.0")));
+        Assert.True(exact.IsAvailableFor(GameVersion.Parse("42.23.2")));
+        Assert.False(exact.IsAvailableFor(GameVersion.Parse("42.23.3")));
     }
 
     [Fact]

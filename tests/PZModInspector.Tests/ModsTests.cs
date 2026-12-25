@@ -16,7 +16,7 @@ public class ModScannerTests
 
         Assert.Equal("42.13", ModScanner.GetVersionFolderName(dir, GameVersion.Parse("42.15")));
         Assert.Equal("42.20", ModScanner.GetVersionFolderName(dir, GameVersion.Parse("42.21.0")));
-        Assert.Equal("42.0", ModScanner.GetVersionFolderName(dir, GameVersion.Parse("41.78")));
+        Assert.Equal("42.0.0", ModScanner.GetVersionFolderName(dir, GameVersion.Parse("41.78")));
     }
 
     [Fact]
@@ -56,7 +56,7 @@ public class ModScannerTests
         var ignored = Assert.Single(catalog.IgnoredFolders);
         Assert.True(ignored.IsForOlderVersions);
         Assert.Equal("For build 42", ignored.LegacyName);
-        Assert.Equal("43.0", ModScanner.GetVersionFolderName(ignored.Directory, GameVersion.Parse("43.2")));
+        Assert.Equal("43.0.0", ModScanner.GetVersionFolderName(ignored.Directory, GameVersion.Parse("43.2")));
     }
 
     [Fact]
@@ -165,6 +165,44 @@ public class LoadOrderResolverTests
         var plan = Resolve(tree, "42.21", "App");
         Assert.DoesNotContain(plan.Loaded, m => m.Id == "App");
         Assert.Equal(new LoadFailure("App", " B"), Assert.Single(plan.Failures));
+    }
+
+    [Fact]
+    public void Old_ids_of_renamed_mods_load_the_mod_with_its_new_id()
+    {
+        using var tree = new TestTree();
+        tree.WorkshopMod(1, "Lib", "42", "id=NewLib", "renamedFromId=OldLib", "renamedFromId=OlderLib");
+        tree.WorkshopMod(2, "App", "42", "id=App", "require=OldLib");
+
+        var plan = Resolve(tree, "42.23", "App", "OlderLib", "NewLib");
+        Assert.Equal(["NewLib", "App"], plan.Loaded.Select(m => m.Id));
+        Assert.True(plan.Loaded[0].Listed);
+        Assert.Empty(plan.Failures);
+    }
+
+    [Fact]
+    public void An_installed_mod_with_the_old_id_wins_over_the_renamed_one()
+    {
+        using var tree = new TestTree();
+        tree.WorkshopMod(1, "New", "42", "id=New", "renamedFromId=Old");
+        tree.WorkshopMod(2, "Old", "42", "id=Old");
+
+        Assert.Equal(["Old"], Resolve(tree, "42.23", "Old").Loaded.Select(m => m.Id));
+    }
+
+    [Fact]
+    public void Old_id_claimed_twice_goes_to_the_first_mod_and_renames_are_not_chained()
+    {
+        using var tree = new TestTree();
+        tree.WorkshopMod(1, "First", "42", "id=First", "renamedFromId=Old");
+        tree.WorkshopMod(2, "Second", "42", "id=Second", "renamedFromId=Old", "renamedFromId=Middle");
+        tree.WorkshopMod(3, "Rejected", "42", "id=Rejected", "renamedFromId=Gone", "versionMin=x");
+        var catalog = ModScanner.Scan(tree.Environment());
+
+        Assert.Equal("First", catalog.CurrentId("Old"));
+        Assert.Equal("Second", catalog.CurrentId("Middle"));
+        Assert.Equal("Gone", catalog.CurrentId("Gone"));
+        Assert.Equal(" Old", catalog.CurrentId(" Old"));
     }
 
     [Fact]

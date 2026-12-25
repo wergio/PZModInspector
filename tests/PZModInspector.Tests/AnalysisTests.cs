@@ -46,6 +46,27 @@ public class ModAnalyzerTests
     }
 
     [Fact]
+    public void Renamed_mods_are_shown_with_the_new_id()
+    {
+        using var tree = new TestTree();
+        tree.WorkshopMod(1, "Lib", "42", "id=NewLib", "renamedFromId=OldLib");
+        tree.WorkshopMod(2, "App", "42", "id=App", "require=OldLib");
+        tree.WorkshopMod(3, "Foe", "42", "id=Foe", "incompatible=OldLib", "loadModBefore=OldLib");
+
+        var result = Analyze(tree, ["OldLib", "App", "Foe", "NewLib"]);
+
+        Assert.Equal(["NewLib", "App", "Foe"], result.Entries.Select(e => e.Id));
+        var lib = result.Find("NewLib")!;
+        Assert.Equal(["App"], lib.RequiredBy);
+        Assert.Contains(lib.Issues, i => i.Code == IssueCode.ListedWithOldId && i.Severity == Severity.Info && i.Args[0] == "OldLib");
+        Assert.Contains(lib.Issues, i => i.Code == IssueCode.ListedTwice);
+        Assert.Empty(result.Find("App")!.Issues);
+        var foe = result.Find("Foe")!.Issues;
+        Assert.Contains(foe, i => i.Code == IssueCode.IncompatibleModActive && i.Args[0] == "NewLib");
+        Assert.Contains(foe, i => i.Code == IssueCode.LoadBeforeViolated && i.Args[0] == "NewLib");
+    }
+
+    [Fact]
     public void Newer_workshop_version_means_update_pending()
     {
         using var tree = new TestTree();

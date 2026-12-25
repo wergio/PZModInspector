@@ -65,7 +65,7 @@ public static class ModScanner
 
     /// <summary>
     /// ZomboidFileSystem.getModVersionDirName: the highest numeric folder between the start of the game's major version
-    /// (<see cref="GameVersion.FirstUsableFolder"/>, 42.0 for Build 42) and the game version.
+    /// (<see cref="GameVersion.FirstUsableFolder"/>, 42.0 for Build 42) and the game version. The patch in a folder name does not count.
     /// </summary>
     public static string GetVersionFolderName(string modDir, GameVersion gameVersion)
     {
