@@ -26,8 +26,11 @@ public sealed class AppSettings
 
     public static string SettingsPath => Path.Combine(DataDirectory, "settings.json");
     public static string WorkshopCachePath => Path.Combine(DataDirectory, "workshop-cache.json");
+    public static string UpdateCheckPath => Path.Combine(DataDirectory, "update-check.json");
 
     public string Language { get; set; } = "auto";
+    /// <summary>Look for a new version of the program on GitHub at start, in the window and on the command line.</summary>
+    public bool CheckForUpdates { get; set; } = true;
     public string? SteamDirectory { get; set; }
     public string? ZomboidDirectory { get; set; }
 

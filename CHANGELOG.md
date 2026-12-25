@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.2.0 - 2026-12-25
+
+- New versions: at startup the program checks on GitHub, once a day at most, whether a newer version is out and asks
+  whether to update, before anything else and at every start until it is installed. "Yes" opens the download page and
+  closes the program. The check can be turned off in the settings.
+
 ## 1.1.1 - 2026-12-25
 
 - Works with Project Zomboid 42.23: the program stopped at startup because it could not read the version of the game.

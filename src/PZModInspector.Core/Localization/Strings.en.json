@@ -1,5 +1,8 @@
 {
   "Startup.Title": "PZ Mod Inspector",
+  "Startup.Update.Title": "New version available",
+  "Startup.Update": "PZ Mod Inspector {0} is available: you are using {1}.\n\nUpdate now? The download page opens in the browser and the program closes.",
+  "Startup.Update.NoBrowser": "The browser could not be opened. Download the new version from:\n{0}",
   "Startup.GameNotFound": "Project Zomboid is not installed with Steam. PZ Mod Inspector needs the game installed and closes.",
   "Startup.VersionUnreadable": "Cannot read the game version from {0}. PZ Mod Inspector needs it and closes.",
   "Startup.VersionTooOld": "The installed Project Zomboid is version {0}: PZ Mod Inspector works only with Build 42 or later and closes.",
@@ -285,6 +288,8 @@
   "Settings.Title": "Settings",
   "Settings.Language": "Language",
   "Language.Auto": "Automatic (same as Windows)",
+  "Settings.Updates": "Check for updates at startup",
+  "Settings.Updates.Hint": "Asks GitHub for the latest version, once a day at most. A new version is announced at every start until you install it.",
   "Settings.Paths": "Paths",
   "Settings.Paths.Hint": "Leave empty to use automatic detection.",
   "Settings.Steam": "Steam folder",

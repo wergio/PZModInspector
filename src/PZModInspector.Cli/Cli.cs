@@ -2,6 +2,7 @@ using PZModInspector.Core;
 using PZModInspector.Core.Environment;
 using PZModInspector.Core.Localization;
 using PZModInspector.Core.Settings;
+using PZModInspector.Core.Updates;
 
 namespace PZModInspector.Cli;
 
@@ -54,10 +55,31 @@ public static class Cli
     {
         // The texts shared with the window (problems, labels) come from its English strings.
         Loc.Instance.SetLanguage("en");
+        host ??= CliHost.Default();
+        // Asked while the command runs and said at the end, whatever its outcome: also when the game is not recognised,
+        // which a new version may solve. On the error output, so --json stays valid.
+        var newVersion = host.Settings.CheckForUpdates && host.Updates is { } updates
+            ? updates.FindNewerVersionAsync()
+            : Task.FromResult<string?>(null);
+        try
+        {
+            return await RunCommandAsync(args, output, error, host);
+        }
+        finally
+        {
+            if (await newVersion is { } version)
+            {
+                error.WriteLine();
+                error.WriteLine($"A new version of PZ Mod Inspector is available: {version} (this is {AppInfo.Version}). Download: {UpdateChecker.DownloadPage}");
+            }
+        }
+    }
+
+    private static async Task<int> RunCommandAsync(IReadOnlyList<string> args, TextWriter output, TextWriter error, CliHost host)
+    {
         try
         {
             var parsed = CliArgs.Parse(args);
-            host ??= CliHost.Default();
             // Without the key only the usage and the version: they analyse nothing.
             var hasApiKey = host.Settings.SteamApiKey is not null;
             if (parsed.Command == "help")

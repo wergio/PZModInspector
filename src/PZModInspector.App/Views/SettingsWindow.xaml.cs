@@ -19,6 +19,8 @@ public partial class SettingsWindow : Window
     public SettingsWindow(AppSettings settings)
     {
         InitializeComponent();
+        // Without the taskbar: beyond this height the content scrolls.
+        MaxHeight = SystemParameters.WorkArea.Height;
         Result = settings;
         var L = Loc.Instance;
         // What automatic detection finds, ignoring the current overrides (cheap: no mod scan).
@@ -34,6 +36,7 @@ public partial class SettingsWindow : Window
         if (LanguageBox.SelectedIndex < 0)
             LanguageBox.SelectedIndex = 0;
 
+        UpdatesBox.IsChecked = settings.CheckForUpdates;
         SteamBox.Text = settings.SteamDirectory ?? "";
         ZomboidBox.Text = settings.ZomboidDirectory ?? "";
         ApiKeyBox.Password = settings.SteamApiKey ?? "";
@@ -153,6 +156,7 @@ public partial class SettingsWindow : Window
         }
 
         Result.Language = LanguageBox.SelectedValue as string ?? Loc.Auto;
+        Result.CheckForUpdates = UpdatesBox.IsChecked == true;
         Result.SteamDirectory = Blank(SteamBox.Text);
         Result.ZomboidDirectory = Blank(ZomboidBox.Text);
         Result.SteamApiKey = Blank(apiKey);

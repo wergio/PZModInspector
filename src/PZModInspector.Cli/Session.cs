@@ -4,6 +4,7 @@ using PZModInspector.Core.Localization;
 using PZModInspector.Core.Model;
 using PZModInspector.Core.Mods;
 using PZModInspector.Core.Settings;
+using PZModInspector.Core.Updates;
 using PZModInspector.Core.Workshop;
 
 namespace PZModInspector.Cli;
@@ -11,10 +12,12 @@ namespace PZModInspector.Cli;
 /// <summary>Where PZModInspectorCLI takes settings, cache and folders from: the program's own by default, fake ones in tests.</summary>
 /// <param name="Environment">Null: detected like the window does, with the paths of the Settings.</param>
 /// <param name="OnlineClient">Asks Steam for the Workshop data; null: the real Steam Web API.</param>
+/// <param name="Updates">Looks for a new version of the program; null: no check.</param>
 public sealed record CliHost(AppSettings Settings, string WorkshopCachePath, Func<PzEnvironment>? Environment = null,
-    Func<IWorkshopClient>? OnlineClient = null)
+    Func<IWorkshopClient>? OnlineClient = null, UpdateChecker? Updates = null)
 {
-    public static CliHost Default() => new(AppSettings.Load(), AppSettings.WorkshopCachePath);
+    public static CliHost Default() => new(AppSettings.Load(), AppSettings.WorkshopCachePath,
+        Updates: new UpdateChecker(AppSettings.UpdateCheckPath));
 }
 
 /// <summary>The mods on disk, the chosen mod list and its analysis, computed the first time a command needs them.</summary>

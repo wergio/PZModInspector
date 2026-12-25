@@ -207,6 +207,7 @@ public sealed partial class MainViewModel : ObservableObject
         // Compared in clear: DPAPI gives a different ciphertext at every save.
         var keyChanged = changed.SteamApiKey != _settings.SteamApiKey;
         _settings.Language = changed.Language;
+        _settings.CheckForUpdates = changed.CheckForUpdates;
         _settings.SteamDirectory = changed.SteamDirectory;
         _settings.ZomboidDirectory = changed.ZomboidDirectory;
         _settings.SteamApiKeyProtected = changed.SteamApiKeyProtected;

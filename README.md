@@ -50,6 +50,11 @@ There are two options:
 The files are not code-signed yet, so Windows SmartScreen may show "Windows protected your
 PC": choose **More info → Run anyway**.
 
+## Updates
+
+When it starts, the program checks on GitHub whether there is a newer version (once a day at most) and, if so, asks
+whether to open the download page. You can turn the check off in the settings.
+
 ## Workshop data
 
 It comes from the **official Steam Web API**, with a key you request from Steam (it's free) at

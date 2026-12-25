@@ -3,6 +3,7 @@ using PZModInspector.Cli;
 using PZModInspector.Core;
 using PZModInspector.Core.Model;
 using PZModInspector.Core.Settings;
+using PZModInspector.Core.Updates;
 using PZModInspector.Core.Workshop;
 
 namespace PZModInspector.Tests;
@@ -137,6 +138,32 @@ public class CliTests
         Assert.Equal(0, code);
         using var json = JsonDocument.Parse(output);
         Assert.Contains("Workshop unreachable", error);
+    }
+
+    [Fact]
+    public async Task A_new_version_is_said_on_the_error_output_even_when_the_command_fails()
+    {
+        using var tree = Tree();
+        var updates = new UpdateChecker(Path.Combine(tree.Root, "update-check.json"), new FakeGitHub { Tag = "v999.0.0" });
+        var host = new CliHost(new AppSettings { SteamApiKey = ApiKey }, Path.Combine(tree.Root, "cache.json"),
+            () => tree.Environment(), () => new FakeWorkshopClient(), updates);
+
+        using var output = new StringWriter();
+        using var error = new StringWriter();
+        Assert.Equal(0, await PZModInspector.Cli.Cli.RunAsync(["report", "--json", "--source", "Sandbox/Test"], output, error, host));
+        using var json = JsonDocument.Parse(output.ToString());
+        Assert.Contains("999.0.0", error.ToString());
+        Assert.Contains(UpdateChecker.DownloadPage, error.ToString());
+
+        using var failed = new StringWriter();
+        var noGame = host with { Environment = () => throw new IOException("no game") };
+        Assert.Equal(2, await PZModInspector.Cli.Cli.RunAsync(["report"], TextWriter.Null, failed, noGame));
+        Assert.Contains("999.0.0", failed.ToString());
+
+        using var off = new StringWriter();
+        host.Settings.CheckForUpdates = false;
+        await PZModInspector.Cli.Cli.RunAsync(["version"], TextWriter.Null, off, host);
+        Assert.Equal("", off.ToString());
     }
 
     /// <summary>Core and Pack both have tuning.lua: Pack is loaded second, so its copy wins.</summary>
